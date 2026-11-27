@@ -19,13 +19,20 @@ DB_PATH = os.getenv("DB_PATH", "data/refinery.db")
 SCHEMA_PATH = Path("src/iosa/database/schema.sql")
 
 
-def get_connection() -> sqlite3.Connection:
+def get_connection(read_only: bool = False) -> sqlite3.Connection:
     """Open a connection to the SQLite database.
 
     row_factory = sqlite3.Row makes rows behave like dicts,
     so code can do row["tag"] instead of row[0].
+
+    read_only=True opens the file in SQLite's read-only mode. The SQL tool
+    runs queries written by the LLM, so the database itself has to refuse
+    writes, not just the "starts with SELECT" check in the agent.
     """
-    conn = sqlite3.connect(DB_PATH)
+    if read_only:
+        conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    else:
+        conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -57,10 +64,15 @@ def init_db():
 def run_query(sql: str, params: tuple = ()) -> list[dict]:
     """Execute a read-only SQL query and return results as a list of dicts.
 
-    Uses parameterized queries to prevent SQL injection. Wraps in
-    try/except so a bad query doesn't crash the agent.
+    The connection is opened read-only, so INSERT/UPDATE/DELETE/DROP fail
+    even if the LLM writes one. Wraps in try/except so a bad query doesn't
+    crash the agent.
     """
-    conn = get_connection()
+    try:
+        conn = get_connection(read_only=True)
+    except sqlite3.OperationalError:
+        logger.exception(f"run_query: cannot open {DB_PATH} read-only")
+        return []
     try:
         cursor = conn.execute(sql, params)
         columns = [desc[0] for desc in cursor.description]
