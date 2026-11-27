@@ -13,7 +13,7 @@ __pycache__/
 
 #OS
 .DS_Store
-Thumbs.db   
+Thumbs.db
 
 #Logs
 logs/
@@ -21,7 +21,7 @@ logs/
 
 #Environment variables
 .env
- # Downloaded data files (recreatable from sources.txt)
+# Downloaded data files (recreatable from sources.txt)
 data/
 
 # Local cache from running scripts
@@ -29,6 +29,6 @@ data/
 .ipynb_checkpoints/
 
 # Mac/Linux temp
-*~.env
+*~
 aws/
 awscliv2.zip
